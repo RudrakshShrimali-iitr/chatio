@@ -1,0 +1,65 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+model User {
+  id          Int             @id @default(autoincrement())
+  firebaseUid String          @unique
+  email       String          @unique
+  keyBundle   KeyBundle?
+  oneTimeKeys OneTimePreKey[]
+  createdAt   DateTime        @default(now())
+}
+model KeyBundle {
+  id              Int      @id @default(autoincrement())
+  userId          Int      @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identityKeyPub  String
+  signedPreKeyId  Int
+  signedPreKeyPub String
+  signedPreKeySig String
+  updatedAt       DateTime @updatedAt
+}
+
+model OneTimePreKey {
+  id        Int    @id @default(autoincrement())
+  userId    Int
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyId     Int
+  publicKey String
+
+  @@unique([userId, keyId])
+}
+model Conversation {
+  id        Int       @id @default(autoincrement())
+  userAId   Int
+  userBId   Int
+  messages  Message[]
+  createdAt DateTime  @default(now())
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       Int
+  ciphertext     String
+  nonce          String
+  ratchetHeader  Json
+  x3dhHeader     Json?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
