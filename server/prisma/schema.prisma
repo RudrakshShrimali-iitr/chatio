@@ -9,8 +9,13 @@ model User {
   email       String          @unique
   keyBundle   KeyBundle?
   oneTimeKeys OneTimePreKey[]
+ createdGroups Group[]         @relation("GroupCreator")
+         
+  memberships   GroupMember[]
+  groupMessages GroupMessage[]
   createdAt   DateTime        @default(now())
 }
+
 model KeyBundle {
   id              Int      @id @default(autoincrement())
   userId          Int      @unique
@@ -53,6 +58,57 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+model Group {
+  id            Int            @id @default(autoincrement())
+  name          String
+  creatorId     Int
+  creator       User           @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  inviteCode    String         @unique
+  members       GroupMember[]
+  keyDists      GroupKeyDist[]
+  groupMessages GroupMessage[]
+  createdAt     DateTime       @default(now())
+}
+model GroupMember {
+  id       Int      @id @default(autoincrement())
+  groupId  Int
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   Int
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+}
+model GroupKeyDist {
+  id            Int      @id @default(autoincrement())
+  groupId       Int
+  group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId      Int
+  recipientId   Int
+  ciphertext    String
+  nonce         String
+  ratchetHeader Json
+  x3dhHeader    Json?
+  createdAt     DateTime @default(now())
+
+  @@index([groupId, recipientId])
+}
+model GroupMessage {
+  id            Int      @id @default(autoincrement())
+  groupId       Int
+  group         Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId      Int
+  sender        User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  keyGeneration Int
+  iteration     Int
+  ciphertext    String
+  nonce         String
+  signature     String
+  createdAt     DateTime @default(now())
+
+  @@index([groupId, createdAt])
 }
 
 generator client {

@@ -4,6 +4,8 @@ import { prisma } from '../config/db.js';
 import { firebaseAuth } from '../config/firebase.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
+let ioRef: Server | null = null;
+
 interface SendMessagePayload {
   conversationId: number;
   ciphertext: string;
@@ -15,7 +17,7 @@ export function attachSocketServer(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: { origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true },
   });
-
+ioRef=io;
   // Authenticate every WebSocket connection using Firebase ID token
   io.use(async (socket, next) => {
     try {
@@ -40,29 +42,62 @@ export function attachSocketServer(httpServer: HttpServer): Server {
       next(new Error('Unauthorized'));
     }
   });
-  io.on('connection', (socket) => {
-    const userId = socket.data.userId as number;
-    void socket.join(`user:${userId}`);
 
+
+  io.on('connection', async (socket) => {
+    
+      const userId = socket.data.userId as number;
+void socket.join(`user:${userId}`);
+    const memberships = await prisma.groupMember.findMany({
+      where: { userId },
+      select: { groupId: true },
+    });
+    for (const m of memberships) {
+      void socket.join(`group:${m.groupId}`);
+    }
+      // Client emits this right after POST /api/groups/join or POST /api/groups
+    socket.on('group:join_room', async (groupId: number) => {
+      const ok = await prisma.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+      });
+      if (ok) {
+        void socket.join(`group:${groupId}`);
+      }
+    });
+
+     // Step 1 of Sender Keys: relay 1:1 X3DH-encrypted SK_A to one specific member
     socket.on(
-      'message:send',
+      'group:distribute_key',
       async (
-        payload: SendMessagePayload,
-        ack?: (res: { ok: boolean; error?: string; messageId?: number }) => void,
+        payload: {
+          groupId: number;
+          recipientId: number;
+          ciphertext: string;
+          nonce: string;
+          ratchetHeader: Record<string, unknown>;
+          x3dhHeader?: Record<string, unknown>;
+        },
+        ack?: (res: { ok: boolean; error?: string }) => void,
       ) => {
         try {
-          const conv = await prisma.conversation.findUnique({
-            where: { id: payload.conversationId },
-          });
-          if (!conv || (conv.userAId !== userId && conv.userBId !== userId)) {
-            ack?.({ ok: false, error: 'Forbidden conversation' });
+          const [senderMem, recMem] = await Promise.all([
+            prisma.groupMember.findUnique({
+              where: { groupId_userId: { groupId: payload.groupId, userId } },
+            }),
+            prisma.groupMember.findUnique({
+              where: { groupId_userId: { groupId: payload.groupId, userId: payload.recipientId } },
+            }),
+          ]);
+          if (!senderMem || !recMem) {
+            ack?.({ ok: false, error: 'Both users must belong to the group' });
             return;
           }
 
-          const saved = await prisma.message.create({
+          const saved = await prisma.groupKeyDist.create({
             data: {
-              conversationId: payload.conversationId,
+              groupId: payload.groupId,
               senderId: userId,
+              recipientId: payload.recipientId,
               ciphertext: payload.ciphertext,
               nonce: payload.nonce,
               ratchetHeader: payload.ratchetHeader as unknown as Prisma.InputJsonValue,
@@ -72,16 +107,62 @@ export function attachSocketServer(httpServer: HttpServer): Server {
             },
           });
 
-          const recipientId = conv.userAId === userId ? conv.userBId : conv.userAId;
-          io.to(`user:${recipientId}`).emit('message:new', saved);
+          io.to(`user:${payload.recipientId}`).emit('group:key', saved);
+          ack?.({ ok: true });
+        } catch (err) {
+          console.error('group:distribute_key error:', err);
+          ack?.({ ok: false, error: 'Failed to distribute sender key' });
+        }
+      },
+    );
+
+        // Step 2 of Sender Keys: save & broadcast ONLY 1 shared ciphertext to everyone
+    socket.on(
+      'group:send',
+      async (
+        payload: {
+          groupId: number;
+          keyGeneration: number;
+          iteration: number;
+          ciphertext: string;
+          nonce: string;
+          signature: string;
+        },
+        ack?: (res: { ok: boolean; error?: string; messageId?: number }) => void,
+      ) => {
+        try {
+          const mem = await prisma.groupMember.findUnique({
+            where: { groupId_userId: { groupId: payload.groupId, userId } },
+          });
+          if (!mem) {
+            ack?.({ ok: false, error: 'Forbidden group' });
+            return;
+          }
+
+          const saved = await prisma.groupMessage.create({
+            data: {
+              groupId: payload.groupId,
+              senderId: userId,
+              keyGeneration: payload.keyGeneration,
+              iteration: payload.iteration,
+              ciphertext: payload.ciphertext,
+              nonce: payload.nonce,
+              signature: payload.signature,
+            },
+          });
+
+          io.to(`group:${payload.groupId}`).emit('group:message', saved);
           ack?.({ ok: true, messageId: saved.id });
         } catch (err) {
-          console.error('Socket message:send error:', err);
-          ack?.({ ok: false, error: 'Failed to store/relay message' });
+          console.error('group:send error:', err);
+          ack?.({ ok: false, error: 'Failed to send group message' });
         }
       },
     );
   });
 
   return io;
+}
+export function emitToGroup(groupId: number, event: string, data: unknown): void {
+  ioRef?.to(`group:${groupId}`).emit(event, data);
 }

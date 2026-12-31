@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react';
+
 import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
   createUserWithEmailAndPassword,
 } from 'firebase/auth';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthLayout, { GoogleIcon, Spinner } from './components/AuthLayout';
 import { syncUserWithBackend } from './utils/authSync';
 import { signOut } from 'firebase/auth';
+
+
 const Signup = () => {
   const auth = getAuth();
   const navigate = useNavigate();
@@ -18,14 +21,15 @@ const Signup = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-
+  const [searchParams] = useSearchParams();
+const redirectTo = searchParams.get('redirect') || '';
   const signUpWithGoogle = async () => {
     setAuthing(true);
     setError('');
     try {
       const response = await signInWithPopup(auth, new GoogleAuthProvider());
       await syncUserWithBackend(response.user);
-      navigate('/');
+      navigate(redirectTo || '/');
     } catch (err: unknown) {
        await signOut(auth); 
       console.log(err);
@@ -47,7 +51,7 @@ const Signup = () => {
       const response = await createUserWithEmailAndPassword(auth, email, password);
       await syncUserWithBackend(response.user);
       await signOut(auth); // Sign out the user after syncing with backend
-      navigate('/login');
+    navigate(redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login');
     
     } catch (err: unknown) {
        await signOut(auth); 
@@ -65,7 +69,7 @@ const Signup = () => {
         <>
           Already have an account?{' '}
           <Link
-            to="/login"
+            to={redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login'}
             className="font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
           >
             Log in

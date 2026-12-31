@@ -9,7 +9,7 @@
   import { Link, useNavigate } from 'react-router-dom';
   import AuthLayout, { GoogleIcon, Spinner } from './components/AuthLayout';
   import { syncUserWithBackend2 } from './utils/authSync';
-
+import    { useSearchParams } from 'react-router-dom';
   const Login = () => {
     const auth = getAuth();
     const navigate = useNavigate();
@@ -18,7 +18,8 @@
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
-
+    const [searchParams] = useSearchParams();
+const redirectTo = searchParams.get('redirect') || '/';
     const signInWithGoogle = async () => {
       setAuthing(true);
       setError('');
@@ -26,7 +27,7 @@
         const response = await signInWithPopup(auth, new GoogleAuthProvider());
       await syncUserWithBackend2(response.user);
       
-        navigate('/');
+        navigate(redirectTo);
       } catch (err: unknown) {
          await signOut(auth); 
         console.log(err);
@@ -42,7 +43,7 @@
       try {
         const response = await signInWithEmailAndPassword(auth, email, password);
       await syncUserWithBackend2(response.user);
-        navigate('/');
+        navigate(redirectTo);
       } catch (err: unknown) {
          await signOut(auth); 
         console.log(err);
@@ -59,7 +60,7 @@
           <>
             Don&apos;t have an account?{' '}
             <Link
-              to="/signup"
+            to={redirectTo !== '/' ? `/signup?redirect=${encodeURIComponent(redirectTo)}` : '/signup'}
               className="font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
             >
               Sign up

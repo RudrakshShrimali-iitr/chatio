@@ -39,6 +39,11 @@ router.post('/bundle', requireAuth, async (req: AuthRequest, res: Response) => {
     }
 
     await prisma.$transaction(async (tx) => {
+      const prev = await tx.keyBundle.findUnique({ where: { userId: me.id } });
+if (prev && prev.identityKeyPub !== body.identityKeyPub) {
+  await tx.oneTimePreKey.deleteMany({ where: { userId: me.id } });
+}
+
       await tx.keyBundle.upsert({
         where: { userId: me.id },
         update: {
@@ -81,17 +86,19 @@ router.get('/opk-count', requireAuth, async (req: AuthRequest, res: Response) =>
     res.status(401).json({ error: 'Unauthorized' });
     return;
   }
-
-  const me = await prisma.user.findUnique({
+    const me = await prisma.user.findUnique({
     where: { firebaseUid: req.user.uid },
   });
   if (!me) {
     res.status(404).json({ error: 'User not found' });
     return;
   }
+  const [count, kb] = await Promise.all([
+  prisma.oneTimePreKey.count({ where: { userId: me.id } }),
+  prisma.keyBundle.findUnique({ where: { userId: me.id }, select: { identityKeyPub: true } }),
+]);
+res.status(200).json({ count, identityKeyPub: kb?.identityKeyPub ?? null });
 
-  const count = await prisma.oneTimePreKey.count({ where: { userId: me.id } });
-  res.status(200).json({ count });
 });
 
 // Fetch peer's public bundle AND atomically pop 1 One-Time Pre-Key

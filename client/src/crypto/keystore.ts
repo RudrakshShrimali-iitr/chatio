@@ -28,6 +28,18 @@ export interface RatchetSessionRecord {
   prevSendCount: number;
   skippedKeys: Record<string, Uint8Array>;
 }
+export interface SenderKeyRecord {
+  id: string; // "${groupId}:${senderId}"
+  groupId: number;
+  senderId: number;
+  keyGeneration: number;
+  iteration: number;
+  chainKey: Uint8Array;
+  signingPub: Uint8Array;
+  signingPriv?: Uint8Array;    // Only present for YOUR own sender key
+  sentToUserIds: number[];     // Tracks who already received your SK
+  skippedKeys: Record<number, Uint8Array>; // For out-of-order group msgs
+}
 
 interface ChatioKeyDB extends DBSchema {
   identity: {
@@ -42,10 +54,14 @@ interface ChatioKeyDB extends DBSchema {
     key: string;
     value: RatchetSessionRecord;
   };
+   senderKeys: {
+    key: string;
+    value: SenderKeyRecord;
+  };
 }
 
 const DB_NAME = 'chatio-e2ee-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<ChatioKeyDB>> | null = null;
 
@@ -62,6 +78,9 @@ function getDb(): Promise<IDBPDatabase<ChatioKeyDB>> {
         if (!db.objectStoreNames.contains('sessions')) {
           db.createObjectStore('sessions', { keyPath: 'peerId' });
         }
+        if (!db.objectStoreNames.contains('senderKeys')) {
+  db.createObjectStore('senderKeys', { keyPath: 'id' });
+}
       },
     });
   }
@@ -111,4 +130,17 @@ export async function saveSession(session: RatchetSessionRecord): Promise<void> 
 export async function getSession(peerId: string): Promise<RatchetSessionRecord | undefined> {
   const db = await getDb();
   return db.get('sessions', peerId);
+}
+// --- Group Sender Keys (SK) ---
+export async function saveSenderKey(record: SenderKeyRecord): Promise<void> {
+  const db = await getDb();
+  await db.put('senderKeys', record);
+}
+
+export async function getSenderKey(
+  groupId: number,
+  senderId: number,
+): Promise<SenderKeyRecord | undefined> {
+  const db = await getDb();
+  return db.get('senderKeys', `${groupId}:${senderId}`);
 }

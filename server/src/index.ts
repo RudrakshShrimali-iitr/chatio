@@ -7,6 +7,8 @@ import keysRouter from './routes/keys.js';
 import chatsRouter  from './routes/chats.js';
 import { attachSocketServer } from './routes/socket.js';
 import { create } from 'node:domain';
+
+import groupRouter from './routes/group.js';
 const app = express();
 const httpServer = createServer(app);
 const PORT = process.env.PORT || 5001;
@@ -22,6 +24,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/keys', keysRouter);
 app.use('/api/chats', chatsRouter);
 
+app.use('/api/groups', groupRouter);
 attachSocketServer(httpServer);
 httpServer.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

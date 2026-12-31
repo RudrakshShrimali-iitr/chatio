@@ -1,6 +1,6 @@
 import { useEffect, useState, type FC, type ReactNode } from 'react';
 import { getAuth, onAuthStateChanged } from 'firebase/auth';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate,useLocation } from 'react-router-dom';
 
 export interface IAuthRouteProps {
   children: ReactNode;
@@ -10,14 +10,16 @@ const AuthRoute: FC<IAuthRouteProps> = ({ children }) => {
   const auth = getAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-
+  const location = useLocation();
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setLoading(false);
       } else {
         setLoading(false);
-        navigate('/login');
+        const target = encodeURIComponent(location.pathname + location.search);
+navigate(`/login?redirect=${target}`, { replace: true });
+       
       }
     });
     return () => unsubscribe();

@@ -4,27 +4,6 @@ import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
 
-// List other registered users (with E2EE key bundles) so you can start a chat
-router.get('/users', requireAuth, async (req: AuthRequest, res: Response) => {
-  if (!req.user) {
-    res.status(401).json({ error: 'Unauthorized' });
-    return;
-  }
-
-  try {
-    const users = await prisma.user.findMany({
-      where: {
-        firebaseUid: { not: req.user.uid },
-        keyBundle: { isNot: null },
-      },
-      select: { id: true, email: true },
-    });
-    res.status(200).json({ users });
-  } catch (err) {
-    console.error('List users error:', err);
-    res.status(500).json({ error: 'Failed to list users' });
-  }
-});
 
 // Get or create a 1:1 conversation with peerUserId
 router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
