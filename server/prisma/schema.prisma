@@ -4,16 +4,16 @@
 // Get a free hosted Postgres database in seconds: `npx create-db`
 
 model User {
-  id          Int             @id @default(autoincrement())
-  firebaseUid String          @unique
-  email       String          @unique
-  keyBundle   KeyBundle?
-  oneTimeKeys OneTimePreKey[]
- createdGroups Group[]         @relation("GroupCreator")
-         
+  id            Int             @id @default(autoincrement())
+  email         String          @unique
+  passwordHash  String?
+  keyBundle     KeyBundle?
+  oneTimeKeys   OneTimePreKey[]
+  createdGroups Group[]         @relation("GroupCreator")
   memberships   GroupMember[]
+  joinRequests  GroupJoinRequest[]
   groupMessages GroupMessage[]
-  createdAt   DateTime        @default(now())
+  createdAt     DateTime        @default(now())
 }
 
 model KeyBundle {
@@ -67,6 +67,7 @@ model Group {
   creator       User           @relation("GroupCreator", fields: [creatorId], references: [id], onDelete: Cascade)
   inviteCode    String         @unique
   members       GroupMember[]
+  joinRequests  GroupJoinRequest[]
   keyDists      GroupKeyDist[]
   groupMessages GroupMessage[]
   createdAt     DateTime       @default(now())
@@ -95,6 +96,18 @@ model GroupKeyDist {
 
   @@index([groupId, recipientId])
 }
+model GroupJoinRequest {
+  id        Int      @id @default(autoincrement())
+  groupId   Int
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("PENDING") // PENDING | APPROVED | DENIED
+  createdAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+}
+
 model GroupMessage {
   id            Int      @id @default(autoincrement())
   groupId       Int

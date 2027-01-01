@@ -1,7 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { prisma } from '../config/db.js';
-import { firebaseAuth } from '../config/firebase.js';
+import { verifyAppToken } from '../middleware/auth.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 let ioRef: Server | null = null;
@@ -18,7 +18,7 @@ export function attachSocketServer(httpServer: HttpServer): Server {
     cors: { origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true },
   });
 ioRef=io;
-  // Authenticate every WebSocket connection using Firebase ID token
+  // Authenticate every WebSocket connection using app JWT
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token as string | undefined;
@@ -27,9 +27,9 @@ ioRef=io;
         return;
       }
 
-      const decoded = await firebaseAuth.verifyIdToken(token);
+      const decoded = verifyAppToken(token);
       const dbUser = await prisma.user.findUnique({
-        where: { firebaseUid: decoded.uid },
+        where: { id: decoded.id },
       });
       if (!dbUser) {
         next(new Error('User not found in database'));
@@ -165,4 +165,8 @@ void socket.join(`user:${userId}`);
 }
 export function emitToGroup(groupId: number, event: string, data: unknown): void {
   ioRef?.to(`group:${groupId}`).emit(event, data);
+}
+
+export function emitToUser(userId: number, event: string, data: unknown): void {
+  ioRef?.to(`user:${userId}`).emit(event, data);
 }

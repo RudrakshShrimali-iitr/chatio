@@ -3,6 +3,21 @@
 @layer base {
   html,
   body {
-    @apply bg-zinc-950 text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply bg-[#07090F] text-zinc-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200;
+    scroll-behavior: smooth;
+  }
+
+  /* Custom scrollbar for chat feed */
+  .chat-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+  .chat-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .chat-scrollbar::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-zinc-700/50;
+  }
+  .chat-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-zinc-600/60;
   }
 }

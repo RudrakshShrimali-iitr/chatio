@@ -1,37 +1,39 @@
-import type { User } from 'firebase/auth';
+import { saveAuth, type StoredUser } from './authStorage';
 
-export async function syncUserWithBackend(user: User) {
-  const idToken = await user.getIdToken();
+interface AuthResponse {
+  token?: string;
+  user?: StoredUser;
+  error?: string;
+}
 
+export async function signupWithEmail(email: string, password: string): Promise<AuthResponse> {
   const res = await fetch('/api/auth/signup', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
   });
 
+  const data = (await res.json().catch(() => ({}))) as AuthResponse;
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to sync user with backend');
+    throw new Error(data.error || 'Failed to create account');
   }
 
-  return res.json();
+  return data;
 }
 
-export async function syncUserWithBackend2(user: User) {
-  const idToken = await user.getIdToken();
-
+export async function loginWithEmail(email: string, password: string): Promise<StoredUser> {
   const res = await fetch('/api/auth/login', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
   });
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || 'Failed to sync user with backend');
+  const data = (await res.json().catch(() => ({}))) as AuthResponse;
+  if (!res.ok || !data.token || !data.user) {
+    throw new Error(data.error || 'Invalid email or password');
   }
 
-  return res.json();
+  saveAuth(data.token, data.user);
+  return data.user;
 }
+

@@ -1,66 +1,72 @@
-import { Router, type Response } from 'express';
+import bcrypt from 'bcryptjs';
+import { Router, type Request, type Response } from 'express';
 import { prisma } from '../config/db.js';
-import { requireAuth, type AuthRequest } from '../middleware/auth.js';
+import { requireAuth, signAppToken, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
 
-// Runs AFTER requireAuth calls next()
-router.post('/signup', requireAuth, async (req: AuthRequest, res: Response) => {
-  if (!req.user || !req.user.email) {
-    res.status(401).json({ error: 'Authenticated user email is required' });
+router.post('/signup', async (req: Request, res: Response) => {
+  const body = req.body as { email?: unknown; password?: unknown };
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!email || password.length < 6) {
+    res.status(400).json({ error: 'Valid email and password (min 6 characters) are required' });
     return;
   }
 
   try {
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { firebaseUid: req.user.uid },
-          { email: req.user.email },
-        ],
-      },
-    });
-
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       res.status(409).json({ error: 'Account already exists. Please log in.' });
       return;
     }
 
+    const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: {
-        firebaseUid: req.user.uid,
-        email: req.user.email,
-      },
+      data: { email, passwordHash },
+      select: { id: true, email: true, createdAt: true },
     });
 
-    res.status(200).json({ user });
+    const token = signAppToken({ id: user.id, email: user.email });
+    res.status(201).json({ token, user });
   } catch (err) {
-    console.error('Auth sync error:', err);
-    res.status(500).json({ error: 'Failed to sync user' });
+    console.error('Signup error:', err);
+    res.status(500).json({ error: 'Failed to create account' });
   }
 });
 
-router.post('/login', requireAuth, async (req: AuthRequest, res: Response) => {
-  if (!req.user || !req.user.email) {
-    res.status(401).json({ error: 'Authenticated user email is required' });
+router.post('/login', async (req: Request, res: Response) => {
+  const body = req.body as { email?: unknown; password?: unknown };
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!email || !password) {
+    res.status(400).json({ error: 'Email and password are required' });
     return;
   }
 
   try {
-    const user = await prisma.user.findUnique({
-      where: { firebaseUid: req.user.uid },
-    
-  })
-
-      if (!user) {
-      res.status(404).json({ error: 'Account not found. Please sign up first.' });
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || !user.passwordHash) {
+      res.status(401).json({ error: 'Invalid email or password' });
       return;
     }
 
-    res.status(200).json({ user });
-}catch (err) {
-    console.error('Auth sync error:', err);
-    res.status(500).json({ error: 'Failed to sync user' });
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      res.status(401).json({ error: 'Invalid email or password' });
+      return;
+    }
+
+    const token = signAppToken({ id: user.id, email: user.email });
+    res.status(200).json({
+      token,
+      user: { id: user.id, email: user.email, createdAt: user.createdAt },
+    });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ error: 'Failed to log in' });
   }
 });
 
@@ -71,7 +77,8 @@ router.get('/me', requireAuth, async (req: AuthRequest, res: Response) => {
   }
 
   const user = await prisma.user.findUnique({
-    where: { firebaseUid: req.user.uid },
+    where: { id: req.user.id },
+    select: { id: true, email: true, createdAt: true },
   });
 
   if (!user) {

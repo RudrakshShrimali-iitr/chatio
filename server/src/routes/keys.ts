@@ -31,7 +31,7 @@ router.post('/bundle', requireAuth, async (req: AuthRequest, res: Response) => {
 
   try {
     const me = await prisma.user.findUnique({
-      where: { firebaseUid: req.user.uid },
+      where: { id: req.user.id },
     });
     if (!me) {
       res.status(404).json({ error: 'User not found' });
@@ -87,7 +87,7 @@ router.get('/opk-count', requireAuth, async (req: AuthRequest, res: Response) =>
     return;
   }
     const me = await prisma.user.findUnique({
-    where: { firebaseUid: req.user.uid },
+    where: { id: req.user.id },
   });
   if (!me) {
     res.status(404).json({ error: 'User not found' });

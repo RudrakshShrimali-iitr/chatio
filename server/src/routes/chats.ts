@@ -20,7 +20,7 @@ router.post('/', requireAuth, async (req: AuthRequest, res: Response) => {
 
   try {
     const me = await prisma.user.findUnique({
-      where: { firebaseUid: req.user.uid },
+      where: { id: req.user.id },
     });
     if (!me || me.id === peerUserId) {
       res.status(400).json({ error: 'Invalid conversation participants' });
@@ -58,7 +58,7 @@ router.get('/:conversationId/messages', requireAuth, async (req: AuthRequest, re
 
   try {
     const me = await prisma.user.findUnique({
-      where: { firebaseUid: req.user.uid },
+      where: { id: req.user.id },
     });
     const conv = await prisma.conversation.findUnique({
       where: { id: conversationId },

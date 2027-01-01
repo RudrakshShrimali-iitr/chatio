@@ -1,42 +1,18 @@
 import { useState, type FormEvent } from 'react';
-
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  createUserWithEmailAndPassword,
-} from 'firebase/auth';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import AuthLayout, { GoogleIcon, Spinner } from './components/AuthLayout';
-import { syncUserWithBackend } from './utils/authSync';
-import { signOut } from 'firebase/auth';
-
+import AuthLayout, { Spinner } from './components/AuthLayout';
+import { signupWithEmail } from './utils/authSync';
 
 const Signup = () => {
-  const auth = getAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '';
 
   const [authing, setAuthing] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-  const [searchParams] = useSearchParams();
-const redirectTo = searchParams.get('redirect') || '';
-  const signUpWithGoogle = async () => {
-    setAuthing(true);
-    setError('');
-    try {
-      const response = await signInWithPopup(auth, new GoogleAuthProvider());
-      await syncUserWithBackend(response.user);
-      navigate(redirectTo || '/');
-    } catch (err: unknown) {
-       await signOut(auth); 
-      console.log(err);
-      setError(err instanceof Error ? err.message : 'Google sign-up failed.');
-      setAuthing(false);
-    }
-  };
 
   const signUpWithEmail = async (e: FormEvent) => {
     e.preventDefault();
@@ -48,14 +24,9 @@ const redirectTo = searchParams.get('redirect') || '';
     setAuthing(true);
     setError('');
     try {
-      const response = await createUserWithEmailAndPassword(auth, email, password);
-      await syncUserWithBackend(response.user);
-      await signOut(auth); // Sign out the user after syncing with backend
-    navigate(redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login');
-    
+      await signupWithEmail(email, password);
+      navigate(redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login');
     } catch (err: unknown) {
-       await signOut(auth); 
-      console.log(err);
       setError(err instanceof Error ? err.message : 'Could not create account.');
       setAuthing(false);
     }
@@ -145,24 +116,6 @@ const redirectTo = searchParams.get('redirect') || '';
           {authing ? 'Creating account...' : 'Create account'}
         </button>
       </form>
-
-      <div className="relative my-6 flex items-center">
-        <div className="grow border-t border-zinc-800" />
-        <span className="mx-3 shrink-0 text-xs font-medium uppercase tracking-wider text-zinc-500">
-          or
-        </span>
-        <div className="grow border-t border-zinc-800" />
-      </div>
-
-      <button
-        type="button"
-        onClick={signUpWithGoogle}
-        disabled={authing}
-        className="w-full rounded-xl border border-zinc-800 bg-white px-4 py-3 text-sm font-semibold text-zinc-900 transition hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-zinc-400/40 disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
-      >
-        <GoogleIcon />
-        Continue with Google
-      </button>
     </AuthLayout>
   );
 };

@@ -1,4 +1,4 @@
-import { getAuth } from "firebase/auth";
+import { getToken } from '../utils/authStorage';
 import { io, type Socket } from 'socket.io-client';
 import { toBase64 } from '../crypto/primitives';
 import {
@@ -41,9 +41,8 @@ export interface EncryptedWireMessage {
 }
 
 async function authHeaders(): Promise<Record<string, string>> {
-  const user = getAuth().currentUser;
-  if (!user) throw new Error('Not logged in');
-  const token = await user.getIdToken();
+  const token = getToken();
+  if (!token) throw new Error('Not logged in');
   return {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
@@ -97,9 +96,8 @@ export async function _ensureKeysUploadedImpl(): Promise<void> {
 
 /** Connect authenticated Socket.IO client directly to backend port 5000 (or Vite proxy). */
 export async function connectChatSocket(): Promise<Socket> {
-  const user = getAuth().currentUser;
-  if (!user) throw new Error('Not logged in');
-  const token = await user.getIdToken();
+  const token = getToken();
+  if (!token) throw new Error('Not logged in');
 
   return io(import.meta.env.VITE_API_URL || 'http://localhost:5001', {
     auth: { token },

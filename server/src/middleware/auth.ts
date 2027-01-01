@@ -1,14 +1,30 @@
 
-import { firebaseAuth } from './../config/firebase.js';
 import type { Request, Response, NextFunction } from 'express';
-
-export interface AuthUser{
-    uid: string;
-    email?:string |  undefined;
-   
+import jwt from 'jsonwebtoken';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-local-jwt-secret';
+export interface AuthUser {
+  id: number;
+  email: string;
 }
 export interface AuthRequest extends Request{
     user?: AuthUser;
+}
+
+export function signAppToken(user: AuthUser): string {
+  return jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, {
+    expiresIn: '7d',
+  });
+}
+export function verifyAppToken(token: string): AuthUser {
+  const decoded = jwt.verify(token, JWT_SECRET);
+  if (
+    typeof decoded === 'string' ||
+    typeof decoded.id !== 'number' ||
+    typeof decoded.email !== 'string'
+  ) {
+    throw new Error('Invalid token payload');
+  }
+  return { id: decoded.id, email: decoded.email };
 }
 
 export async function requireAuth(
@@ -27,11 +43,8 @@ export async function requireAuth(
     return;
   }
   try {
-    const decoded = await firebaseAuth.verifyIdToken(token);
-    req.user = {
-      uid: decoded.uid,
-      email: decoded.email,
-   };
+   
+    req.user = verifyAppToken(token);
     next();
   } catch (err) {
     console.error('Token verification failed:', err);
