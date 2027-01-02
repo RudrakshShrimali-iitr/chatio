@@ -1,25 +1,29 @@
 <div align="center">
 
-<img src="./client/public/favicon.svg" width="54" alt="Chatio Logo" />
+<br />
+<img src="./client/public/favicon.svg" width="48" alt="Chatio Logo" />
 
-# Chatio
-
-**Encrypted before it leaves your screen. Unreadable everywhere else.**  
-Chatio is a real-time, **End-to-End Encrypted (E2EE)** group messenger powered by the **Signal Protocol** (`X3DH` + `Double Ratchet` + `Sender Keys`) and a zero-knowledge relay server.  
-Even under complete database compromise, only authenticated ciphertext is ever exposed—never your keys or conversations.
+<h2>Chatio</h2>
 
 <p>
-  <img src="https://img.shields.io/badge/Signal%20Protocol-X3DH%20%C2%B7%20Double%20Ratchet%20%C2%B7%20Sender%20Keys-7C3AED?style=for-the-badge" alt="Signal Protocol" />
-  <img src="https://img.shields.io/badge/Cipher-XChaCha20--Poly1305-4F46E5?style=for-the-badge" alt="XChaCha20-Poly1305" />
-  <img src="https://img.shields.io/badge/Server-Zero--Knowledge-10B981?style=for-the-badge" alt="Zero-Knowledge Server" />
-  <img src="https://img.shields.io/badge/Deploy-Docker%20Compose-0EA5E9?style=for-the-badge" alt="Docker Compose" />
+  <strong>Encrypted before it leaves your screen. Unreadable everywhere else.</strong><br />
+  Real-time E2EE group chat built on the <strong>Signal Protocol</strong> with a zero-knowledge server.
 </p>
 
-  <p align="center">
-    <img src="./docs/chat-preview.jpg" width="78%" alt="Chatio Encrypted Group Workspace" />
-    <br />
-    <sub><em>Real-time encrypted rooms on a layered dark workspace — plaintext never leaves the browser.</em></sub>
-  </p>
+<p>
+  <img src="https://img.shields.io/static/v1?label=Signal%20Protocol&message=X3DH%20%C2%B7%20Double%20Ratchet%20%C2%B7%20Sender%20Keys&color=7C3AED&style=flat-square" alt="Signal Protocol" />
+  <img src="https://img.shields.io/static/v1?label=Cipher&message=XChaCha20-Poly1305&color=4F46E5&style=flat-square" alt="XChaCha20-Poly1305" />
+  <img src="https://img.shields.io/static/v1?label=Server&message=Zero-Knowledge&color=10B981&style=flat-square" alt="Zero-Knowledge" />
+  <img src="https://img.shields.io/static/v1?label=Deploy&message=Docker%20Compose&color=0EA5E9&style=flat-square" alt="Docker Compose" />
+</p>
+
+<br />
+
+<p align="center">
+  <img src="./docs/chat-preview.jpg" width="64%" alt="Chatio Encrypted Group Workspace" />
+  <br />
+  <sub><em>Real-time encrypted rooms — plaintext never leaves your browser.</em></sub>
+</p>
 
 </div>
 
@@ -63,7 +67,7 @@ Chatio implements the same **Signal Protocol** design used by modern private mes
 ## System Architecture
 
 <p align="center">
-  <img src="./docs/architecture.jpg" width="82%" alt="Chatio End-to-End Encrypted System Architecture" />
+  <img src="./docs/architecture.jpg" width="76%" alt="Chatio End-to-End Encrypted System Architecture" />
   <br />
   <sub><em>End-to-end encrypted data flow &amp; zero-knowledge boundary — editable source in <a href="./docs/chatio-architecture.excalidraw"><code>docs/chatio-architecture.excalidraw</code></a>.</em></sub>
 </p>
